@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import Vision
 import VisionKit
 
@@ -195,13 +196,15 @@ struct FolderView: View {
         let groups = Dictionary(grouping: items, by: \.groupKey)
         List {
             ForEach(groups.keys.sorted(), id: \.self) { key in
-                Section(groups[key]!.count > 1 ? "相似文件 · \(groups[key]!.count) 个" : "文件") {
+                Section {
                     ForEach(groups[key]!) { doc in
                         NavigationLink { DocView(doc: doc) } label: { DocRow(doc: doc) }
                     }
                     .onDelete { idx in
                         idx.forEach { store.docs.removeAll { $0.id == groups[key]![$0].id } }
                     }
+                } header: {
+                    Text(groups[key]!.count > 1 ? "相似文件 · \(groups[key]!.count) 个" : "文件")
                 }
             }
         }
