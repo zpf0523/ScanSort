@@ -20,3 +20,4 @@ iOS 应用必须用 macOS 上的 Xcode 编译并用 Apple ID 签名才能安装�
    签名安装（免费账号 7 天有效，可自动续签）。
 
 构建：GitHub Actions 自动生成未签名 IPA，见 Releases。
+
