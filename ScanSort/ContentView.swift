@@ -191,24 +191,43 @@ struct ContentView: View {
 struct FolderView: View {
     @EnvironmentObject var store: Store
     let category: String
+
+    private var groupedDocs: [(key: String, docs: [DocItem])] {
+        let items: [DocItem] = store.docs.filter { $0.category == category }
+        let groups: [String: [DocItem]] = Dictionary(grouping: items, by: { $0.groupKey })
+        return groups.keys.sorted().map { key in (key: key, docs: groups[key] ?? []) }
+    }
+
     var body: some View {
-        let items = store.docs.filter { $0.category == category }
-        let groups = Dictionary(grouping: items, by: \.groupKey)
         List {
-            ForEach(groups.keys.sorted(), id: \.self) { key in
-                Section {
-                    ForEach(groups[key]!) { doc in
-                        NavigationLink { DocView(doc: doc) } label: { DocRow(doc: doc) }
-                    }
-                    .onDelete { idx in
-                        idx.forEach { store.docs.removeAll { $0.id == groups[key]![$0].id } }
-                    }
-                } header: {
-                    Text(groups[key]!.count > 1 ? "相似文件 · \(groups[key]!.count) 个" : "文件")
-                }
+            ForEach(groupedDocs, id: \.key) { group in
+                FolderSectionView(docs: group.docs)
             }
         }
         .navigationTitle(category)
+    }
+}
+
+struct FolderSectionView: View {
+    @EnvironmentObject var store: Store
+    let docs: [DocItem]
+
+    var body: some View {
+        Section {
+            ForEach(docs) { doc in
+                NavigationLink {
+                    DocView(doc: doc)
+                } label: {
+                    DocRow(doc: doc)
+                }
+            }
+            .onDelete { offsets in
+                let ids: [UUID] = offsets.map { docs[$0].id }
+                store.docs.removeAll { ids.contains($0.id) }
+            }
+        } header: {
+            Text(docs.count > 1 ? "相似文件 · \(docs.count) 个" : "文件")
+        }
     }
 }
 
