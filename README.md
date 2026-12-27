@@ -18,3 +18,5 @@ iOS 应用必须用 macOS 上的 Xcode 编译并用 Apple ID 签名才能安装�
 2. 没 Mac：上传到自己的 GitHub，运行 Actions 里的 "Build unsigned IPA"，
    下载 `ScanSort-unsigned.ipa`，用 AltStore / SideStore 以自己的 Apple ID
    签名安装（免费账号 7 天有效，可自动续签）。
+
+构建：GitHub Actions 自动生成未签名 IPA，见 Releases。
