@@ -125,8 +125,16 @@ struct ContentView: View {
         NavigationStack {
             List {
                 if store.docs.isEmpty {
-                    ContentUnavailableView("还没有文件", systemImage: "doc.viewfinder",
-                        description: Text("点右下角扫描一封文件，识别后会自动分类归档，相似文件会汇总到同一文件夹。"))
+                    VStack(spacing: 10) {
+                        Image(systemName: "doc.viewfinder")
+                            .font(.system(size: 44)).foregroundStyle(.secondary)
+                        Text("还没有文件").font(.headline)
+                        Text("点右下角扫描一封文件，识别后会自动分类归档，相似文件会汇总到同一文件夹。")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 40)
+                    .listRowSeparator(.hidden)
                 }
                 ForEach(categories, id: \.self) { cat in
                     let items = store.docs.filter {
