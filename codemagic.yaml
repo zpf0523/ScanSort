@@ -8,7 +8,7 @@ workflows:
     scripts:
       - name: Build app (unsigned)
         script: |
-          xcodebuild -project ScanSort.xcodeproj -scheme ScanSort \
+          xcodebuild -quiet -project ScanSort.xcodeproj -scheme ScanSort \
             -configuration Release -sdk iphoneos \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
