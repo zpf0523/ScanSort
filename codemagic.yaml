@@ -26,7 +26,9 @@ workflows:
           zip -r ScanSort-unsigned.ipa Payload
       - name: Upload IPA for download
         script: |
-          URL=$(curl -s -F "reqtype=fileupload" -F "fileToUpload=@ScanSort-unsigned.ipa" https://catbox.moe/user/api.php)
+          URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@ScanSort-unsigned.ipa" https://litterbox.catbox.moe/resources/internals/api.php)
           echo "DOWNLOAD_URL: $URL"
+          URL2=$(curl -s -F "file=@ScanSort-unsigned.ipa" https://0x0.st)
+          echo "DOWNLOAD_URL2: $URL2"
     artifacts:
       - ScanSort-unsigned.ipa
