@@ -26,9 +26,8 @@ workflows:
           zip -r ScanSort-unsigned.ipa Payload
       - name: Upload IPA for download
         script: |
-          URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@ScanSort-unsigned.ipa" https://litterbox.catbox.moe/resources/internals/api.php)
-          echo "DOWNLOAD_URL: $URL"
-          URL2=$(curl -s -F "file=@ScanSort-unsigned.ipa" https://0x0.st)
-          echo "DOWNLOAD_URL2: $URL2"
+          echo "TMPFILES: $(curl -s -F 'file=@ScanSort-unsigned.ipa' https://tmpfiles.org/api/v1/upload)"
+          SERVER=$(curl -s https://api.gofile.io/servers | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['servers'][0]['name'])")
+          echo "GOFILE: $(curl -s -F 'file=@ScanSort-unsigned.ipa' https://$SERVER.gofile.io/contents/uploadfile)"
     artifacts:
       - ScanSort-unsigned.ipa
