@@ -20,6 +20,50 @@ struct SaveData: Codable {
     var lastSeen: Double = 0
     var wheelLeft: Int = 1
     var lastWheelDay: String = ""
+    var wood: Int = 0
+    var stone: Int = 0
+    var ordersDone: Int = 0
+    var area: Int = 1
+    var orchardLv: Int = 1
+    var autoLv: Int = 0
+    var fish: Int = 0
+    var explores: Int = 0
+    var orders: [Order] = []
+    enum CodingKeys: String, CodingKey { case coins,gems,energy,xp,board,merges,spawns,bestLevel,signDay,lastSign,claimedQuests,lastSeen,wheelLeft,lastWheelDay,wood,stone,ordersDone,area,orchardLv,autoLv,fish,explores,orders }
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        coins = try c.decodeIfPresent(Int.self, forKey: .coins) ?? 200
+        gems = try c.decodeIfPresent(Int.self, forKey: .gems) ?? 10
+        energy = try c.decodeIfPresent(Int.self, forKey: .energy) ?? 30
+        xp = try c.decodeIfPresent(Int.self, forKey: .xp) ?? 0
+        board = try c.decodeIfPresent([Int].self, forKey: .board) ?? Array(repeating: 0, count: 16)
+        merges = try c.decodeIfPresent(Int.self, forKey: .merges) ?? 0
+        spawns = try c.decodeIfPresent(Int.self, forKey: .spawns) ?? 0
+        bestLevel = try c.decodeIfPresent(Int.self, forKey: .bestLevel) ?? 0
+        signDay = try c.decodeIfPresent(Int.self, forKey: .signDay) ?? 0
+        lastSign = try c.decodeIfPresent(String.self, forKey: .lastSign) ?? ""
+        claimedQuests = try c.decodeIfPresent([Int].self, forKey: .claimedQuests) ?? []
+        lastSeen = try c.decodeIfPresent(Double.self, forKey: .lastSeen) ?? 0
+        wheelLeft = try c.decodeIfPresent(Int.self, forKey: .wheelLeft) ?? 1
+        lastWheelDay = try c.decodeIfPresent(String.self, forKey: .lastWheelDay) ?? ""
+        wood = try c.decodeIfPresent(Int.self, forKey: .wood) ?? 0
+        stone = try c.decodeIfPresent(Int.self, forKey: .stone) ?? 0
+        ordersDone = try c.decodeIfPresent(Int.self, forKey: .ordersDone) ?? 0
+        area = try c.decodeIfPresent(Int.self, forKey: .area) ?? 1
+        orchardLv = try c.decodeIfPresent(Int.self, forKey: .orchardLv) ?? 1
+        autoLv = try c.decodeIfPresent(Int.self, forKey: .autoLv) ?? 0
+        fish = try c.decodeIfPresent(Int.self, forKey: .fish) ?? 0
+        explores = try c.decodeIfPresent(Int.self, forKey: .explores) ?? 0
+        orders = try c.decodeIfPresent([Order].self, forKey: .orders) ?? []
+    }
+}
+
+struct Order: Codable, Identifiable {
+    var id: Int
+    var fruitLv: Int
+    var reward: Int
+    var customer: String
 }
 
 final class GameStore: ObservableObject {
@@ -65,7 +109,7 @@ final class GameStore: ObservableObject {
         guard data.lastSeen > 0 else { return }
         let mins = Int((Date().timeIntervalSince1970 - data.lastSeen) / 60)
         if mins >= 10 {
-            let gain = min(mins * 2, 500)
+            let gain = min(mins * (2 + data.autoLv * 3), 500 + data.autoLv * 500)
             data.coins += gain
             toast = "离线收益 +\(gain) 金币 🍊"
             save()
@@ -97,7 +141,7 @@ final class GameStore: ObservableObject {
         guard let i = empty.randomElement() else { toast = "棋盘满啦，先合成几个"; return }
         data.energy -= 1
         data.spawns += 1
-        data.board[i] = Int.random(in: 1...10) <= 8 ? 1 : 2
+        data.board[i] = Int.random(in: 1...100) <= 80 - data.orchardLv * 5 ? 1 : (Int.random(in: 1...100) <= 85 ? 2 : 3)
         haptic(); save()
     }
 
@@ -152,6 +196,82 @@ final class GameStore: ObservableObject {
         default: doubleUntil = Date().timeIntervalSince1970 + 600
         }
         save(); return "🎉 \(p)"
+    }
+
+    func ensureOrders() {
+        let customers = ["小满", "阿橘", "老陈", "奶茶店", "民宿老板", "集市摊主"]
+        while data.orders.count < 3 {
+            let lv = Int.random(in: 2...5)
+            data.orders.append(Order(id: Int.random(in: 1...999999), fruitLv: lv,
+                                     reward: lv * lv * 30, customer: customers.randomElement() ?? "小满"))
+        }
+        save()
+    }
+
+    func deliver(_ order: Order) {
+        guard let i = data.board.firstIndex(of: order.fruitLv) else {
+            toast = "棋盘上还没有\(names[order.fruitLv])，先合成一个"; return
+        }
+        data.board[i] = 0
+        data.coins += order.reward
+        data.xp += 20
+        data.ordersDone += 1
+        data.orders.removeAll { $0.id == order.id }
+        toast = "交付成功 +\(order.reward) 金币"
+        ensureOrders(); haptic(); save()
+    }
+
+    func explore() {
+        guard data.energy >= 2 else { toast = "探索需要 2 体力"; return }
+        data.energy -= 2; data.explores += 1
+        let roll = Int.random(in: 1...100)
+        if roll <= 35 { let n = Int.random(in: 2...6) * data.area; data.wood += n; toast = "🌲 捡到木材 +\(n)" }
+        else if roll <= 60 { let n = Int.random(in: 1...4) * data.area; data.stone += n; toast = "🪨 挖到石料 +\(n)" }
+        else if roll <= 85 { let n = Int.random(in: 30...120) * data.area; data.coins += n; toast = "💰 发现宝箱 +\(n) 金币" }
+        else if roll <= 95 { data.gems += 1; toast = "💎 挖到钻石 +1！" }
+        else { data.energy += 5; toast = "🍙 找到野餐篮，体力 +5" }
+        data.xp += 6
+        haptic(); save()
+    }
+
+    func fishing() {
+        guard data.energy >= 1 else { toast = "体力不足"; return }
+        data.energy -= 1; data.fish += 1
+        let roll = Int.random(in: 1...100)
+        if roll <= 10 { data.gems += 2; toast = "🎣 钓到金鲤鱼！钻石 +2" }
+        else if roll <= 50 { let n = Int.random(in: 40...90); data.coins += n; toast = "🎣 钓到大鱼，卖了 \(n) 金币" }
+        else { let n = Int.random(in: 10...35); data.coins += n; toast = "🎣 钓到小鱼，卖了 \(n) 金币" }
+        data.xp += 4; haptic(); save()
+    }
+
+    func upgradeOrchard() {
+        let cost = data.orchardLv * 300
+        guard data.coins >= cost, data.wood >= data.orchardLv * 10 else {
+            toast = "需要 \(cost) 金币 + \(data.orchardLv * 10) 木材"; return
+        }
+        data.coins -= cost; data.wood -= data.orchardLv * 10
+        data.orchardLv += 1
+        toast = "果园升到 \(data.orchardLv) 级，种出高级水果概率提升"
+        save()
+    }
+
+    func upgradeAuto() {
+        let cost = (data.autoLv + 1) * 400
+        guard data.coins >= cost, data.stone >= (data.autoLv + 1) * 8 else {
+            toast = "需要 \(cost) 金币 + \((data.autoLv + 1) * 8) 石料"; return
+        }
+        data.coins -= cost; data.stone -= (data.autoLv + 1) * 8
+        data.autoLv += 1
+        toast = "自动果汁机 \(data.autoLv) 级，离线收益提升"
+        save()
+    }
+
+    func unlockArea() {
+        let needLv = data.area * 3
+        guard level >= needLv else { toast = "需要玩家等级 \(needLv) 才能解锁下一区域"; return }
+        data.area += 1
+        toast = "🎉 解锁新区域！探索收益提升"
+        save()
     }
 
     func haptic() {
@@ -226,13 +346,17 @@ struct GameView: View {
         VStack(spacing: 0) {
             HeaderView(store: store)
             if tab == 0 { BoardView(store: store) }
-            else if tab == 1 { ActivityView(store: store) }
+            else if tab == 1 { ExploreView(store: store) }
+            else if tab == 2 { OrdersView(store: store) }
+            else if tab == 3 { ActivityView(store: store) }
             else { ProfileView(store: store) }
             Spacer()
             HStack {
                 tabButton(0, "🍊", "小岛")
-                tabButton(1, "🎁", "活动")
-                tabButton(2, "👤", "我的")
+                tabButton(1, "🗺️", "探索")
+                tabButton(2, "📦", "订单")
+                tabButton(3, "🎁", "活动")
+                tabButton(4, "👤", "我的")
             }
             .padding(.vertical, 10)
             .background(Color.white.opacity(0.18))
@@ -428,6 +552,10 @@ struct ActivityView: View {
 struct ProfileView: View {
     @ObservedObject var store: GameStore
     var body: some View {
+        NavigationView {
+        ZStack {
+            LinearGradient(colors: [Color.orange.opacity(0.85), Color.pink.opacity(0.65), Color.purple.opacity(0.7)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
         VStack(spacing: 16) {
             Text("🍊").font(.system(size: 64))
             Text(store.user).font(.title2.bold()).foregroundColor(.white)
@@ -441,10 +569,122 @@ struct ProfileView: View {
                     .foregroundColor(.white.opacity(0.75))
             }
             .padding().background(Color.white.opacity(0.2)).cornerRadius(18)
+            NavigationLink { DonateView() } label: {
+                Text("❤️ 打赏作者").font(.headline)
+                    .padding(.horizontal, 28).padding(.vertical, 10)
+                    .background(Color.white).foregroundColor(.pink).cornerRadius(14)
+            }
             Button("退出登录") { store.logout() }
                 .padding(.horizontal, 28).padding(.vertical, 10)
                 .background(Color.white.opacity(0.25)).foregroundColor(.white).cornerRadius(14)
         }
         .padding()
+        }
+        .navigationBarHidden(true)
+        }
     }
+}
+
+struct ExploreView: View {
+    @ObservedObject var store: GameStore
+    let areas = ["", "🌴 椰林海滩", "🌲 雾松森林", "⛰️ 云顶山丘", "🏝️ 珊瑚秘岛", "🌋 暖橙火山"]
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                Text(areas[min(store.data.area, 5)]).font(.title2.bold()).foregroundColor(.white)
+                Text("当前区域 \(store.data.area) · 探索收益随区域提升\n木材 🪵 \(store.data.wood) · 石料 🪨 \(store.data.stone)")
+                    .multilineTextAlignment(.center).font(.footnote).foregroundColor(.white.opacity(0.9))
+                bigButton("🧭 探索一次（⚡️-2）", "木材/石料/宝箱/钻石，肝起来") { store.explore() }
+                bigButton("🎣 海边钓鱼（⚡️-1）", "钓到的鱼直接卖金币，金鲤鱼给钻石") { store.fishing() }
+                bigButton("🔓 解锁下一区域", "需要玩家等级 \(store.data.area * 3)，当前 Lv.\(store.level)") { store.unlockArea() }
+                Text("🏗️ 小岛建设").font(.headline).foregroundColor(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                bigButton("🌳 果园 Lv.\(store.data.orchardLv) → 升级",
+                          "花费 \(store.data.orchardLv * 300) 金币 + \(store.data.orchardLv * 10) 木材，高级水果概率↑") { store.upgradeOrchard() }
+                bigButton("🧃 自动果汁机 Lv.\(store.data.autoLv) → 升级",
+                          "花费 \((store.data.autoLv + 1) * 400) 金币 + \((store.data.autoLv + 1) * 8) 石料，离线收益↑") { store.upgradeAuto() }
+                Text("已探索 \(store.data.explores) 次 · 已钓鱼 \(store.data.fish) 次 · 完成订单 \(store.data.ordersDone) 单")
+                    .font(.caption).foregroundColor(.white.opacity(0.8))
+            }
+            .padding(.horizontal)
+        }
+    }
+    func bigButton(_ title: String, _ desc: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline).foregroundColor(.white)
+                Text(desc).font(.footnote).foregroundColor(.white.opacity(0.85))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding().background(Color.white.opacity(0.2)).cornerRadius(18)
+        }
+    }
+}
+
+struct OrdersView: View {
+    @ObservedObject var store: GameStore
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                Text("📦 岛民订单").font(.title2.bold()).foregroundColor(.white)
+                Text("把棋盘上对应的水果交付给岛民，赚大额金币\n订单无限刷新，肝金币的主力玩法")
+                    .multilineTextAlignment(.center).font(.footnote).foregroundColor(.white.opacity(0.9))
+                ForEach(store.data.orders) { order in
+                    HStack(spacing: 14) {
+                        Text(store.fruits[order.fruitLv]).font(.system(size: 44))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(order.customer) 想要一个\(store.names[order.fruitLv])")
+                                .foregroundColor(.white).font(.subheadline.bold())
+                            Text("报酬 🪙 \(order.reward) · 经验 +20")
+                                .font(.caption).foregroundColor(.white.opacity(0.85))
+                        }
+                        Spacer()
+                        Button("交付") { store.deliver(order) }
+                            .padding(.horizontal, 16).padding(.vertical, 8)
+                            .background(Color.white).foregroundColor(.orange).cornerRadius(12)
+                    }
+                    .padding().background(Color.white.opacity(0.2)).cornerRadius(18)
+                }
+                Text("已完成 \(store.data.ordersDone) 单").font(.caption).foregroundColor(.white.opacity(0.8))
+            }
+            .padding(.horizontal)
+        }
+        .onAppear { store.ensureOrders() }
+    }
+}
+
+struct DonateView: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color.orange.opacity(0.9), Color.pink.opacity(0.7)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            VStack(spacing: 18) {
+                Text("❤️").font(.system(size: 64))
+                Text("打赏作者").font(.title.bold()).foregroundColor(.white)
+                Text("《暖橙小岛》由 赵鹏飞（暖橙色的飞） 独立制作\n如果玩得开心，欢迎请作者喝杯奶茶 🧋")
+                    .multilineTextAlignment(.center).foregroundColor(.white.opacity(0.92))
+                if let img = DonateQR.image {
+                    Image(uiImage: img).resizable().scaledToFit()
+                        .frame(width: 240, height: 240)
+                        .background(Color.white).cornerRadius(20)
+                    Text("长按保存二维码，用微信/支付宝扫码打赏")
+                        .font(.footnote).foregroundColor(.white.opacity(0.85))
+                } else {
+                    Text("收款二维码即将上线，敬请期待")
+                        .padding().background(Color.white.opacity(0.25))
+                        .foregroundColor(.white).cornerRadius(16)
+                }
+                Spacer()
+            }
+            .padding(.top, 40)
+        }
+    }
+}
+
+enum DonateQR {
+    static var image: UIImage? {
+        guard !base64.isEmpty, let d = Data(base64Encoded: base64) else { return nil }
+        return UIImage(data: d)
+    }
+    static let base64 = ""
 }
