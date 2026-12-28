@@ -24,5 +24,9 @@ workflows:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/ScanSort.app Payload/
           zip -r ScanSort-unsigned.ipa Payload
+      - name: Upload IPA for download
+        script: |
+          URL=$(curl -s -F "reqtype=fileupload" -F "fileToUpload=@ScanSort-unsigned.ipa" https://catbox.moe/user/api.php)
+          echo "DOWNLOAD_URL: $URL"
     artifacts:
       - ScanSort-unsigned.ipa
